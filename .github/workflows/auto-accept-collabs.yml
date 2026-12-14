@@ -1,20 +1,34 @@
 name: Auto Accept Collabs
 
 on:
-  push:
-    branches:
-      - master
-  schedule:
-    - cron: 0 0 * * *
   workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * *'
 
 jobs:
-  file_sync:
+  accept-invitations:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Fetching Local Repository
-        uses: actions/checkout@master
-      - name: Auto Accept Collabs
-        uses: kbrashears5/github-action-auto-accept-collabs@v2.0.0
-        with:
-          TOKEN: ${{ secrets.ACTIONS }}
+      - name: Accept repository invitations
+        env:
+          GH_TOKEN: ${{ secrets.ACTIONS }}
+        run: |
+          echo "Checking pending invitations..."
+
+          INVITES=$(gh api --paginate \
+            /user/repository_invitations \
+            --jq '.[].id')
+
+          if [ -z "$INVITES" ]; then
+            echo "No pending invitations found."
+            exit 0
+          fi
+
+          for ID in $INVITES; do
+            echo "Accepting invitation $ID"
+            gh api --method PATCH \
+              "/user/repository_invitations/$ID"
+          done
+
+          echo "Finished processing invitations."
